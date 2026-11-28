@@ -83,11 +83,12 @@ music = 0.55 * dry + 0.6 * wet
 # hard fall into silence before the final sentence (30 ms fade to avoid a click)
 gate = np.clip((CUT - t) / 0.03, 0, 1)
 music *= gate
-# one last, distant low note after the final line
-tail = piano(45, 4, .3); i = int(37.2 * SR); n = min(N - i, len(tail))
-tl = fftconvolve(tail, ir[0])[:n] * .25
-music[:, i:i + n] += tl * np.clip((DUR - t[i:i + n]) / 1.2, 0, 1)
 music /= np.max(np.abs(music)); music *= 0.7
+# one last, distant low note after the final line (normalised on its own so it can't swamp the score)
+tail = piano(45, 4, .3); tw = fftconvolve(tail, ir[0])[: len(tail)]
+tail = tail / np.max(np.abs(tail)) * .5 + tw / np.max(np.abs(tw)) * .5
+i = int(37.2 * SR); n = min(N - i, len(tail))
+music[:, i:i + n] += tail[:n] * 0.16 * np.clip((DUR - t[i:i + n]) / 1.2, 0, 1)
 
 # --- ambience: city hum, fridge buzz, car pass, rooftop wind
 amb = np.zeros((2, N))
@@ -101,7 +102,7 @@ amb[0] += car * ce * .25 * np.clip(1.2 - (t - 8) / 3, .2, 1.2)
 amb[1] += car * ce * .25 * np.clip((t - 8) / 3, .2, 1.2)
 wind = bp(rng.standard_normal((2, N)), 300, 2500) * (0.5 + 0.5 * np.sin(2 * np.pi * .23 * t))
 amb += wind * .12 * np.clip(np.minimum(t - 12.0, 16.6 - t), 0, 1)
-amb /= np.max(np.abs(amb)); amb *= .35
+amb /= np.max(np.abs(amb)); amb *= .09
 amb *= np.where(t > CUT, 0.55, 1.0)                # room tone only under the last line
 amb *= np.clip((DUR - t) / 1.0, 0, 1)
 
